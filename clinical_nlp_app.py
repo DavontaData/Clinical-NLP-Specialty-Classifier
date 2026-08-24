@@ -36,11 +36,12 @@ def load_tfidf_model():
     return tfidf, model
 
 
+# TF-IDF is lightweight enough to load at startup.
 tfidf, tfidf_model = load_tfidf_model()
 
 
 # ============================================================
-# Load ClinicalBERT
+# Load ClinicalBERT ONLY WHEN SELECTED
 # ============================================================
 
 @st.cache_resource
@@ -68,7 +69,9 @@ def load_clinicalbert():
     return tokenizer, clinicalbert, device
 
 
-tokenizer, clinicalbert, device = load_clinicalbert()
+# IMPORTANT:
+# ClinicalBERT is NOT loaded here.
+# It will only load when the user selects it.
 
 
 # ============================================================
@@ -89,7 +92,9 @@ def load_clinicalbert_classifier():
     return classifier, label_encoder
 
 
-clinicalbert_model, label_encoder = load_clinicalbert_classifier()
+# IMPORTANT:
+# ClinicalBERT classifier is also NOT loaded here.
+# It loads only when ClinicalBERT is selected.
 
 
 # ============================================================
@@ -121,7 +126,12 @@ def clean_specialty(name):
 # ClinicalBERT Embedding Generator
 # ============================================================
 
-def generate_embedding(text):
+def generate_embedding(
+    text,
+    tokenizer,
+    clinicalbert,
+    device
+):
 
     inputs = tokenizer(
         text,
@@ -213,6 +223,10 @@ st.title(
     "🏥 Clinical NLP Medical Specialty Classification"
 )
 
+st.caption(
+    "ClinicalBERT is loaded only when its model is selected."
+)
+
 st.write(
 """
 This application demonstrates how Natural Language
@@ -241,7 +255,11 @@ model_choice = st.selectbox(
     [
         "TF-IDF + Tuned Balanced Logistic Regression",
         "ClinicalBERT + Logistic Regression"
-    ]
+    ],
+    help=(
+        "ClinicalBERT is loaded only when selected "
+        "to reduce memory usage."
+    )
 )
 
 
@@ -297,7 +315,9 @@ if st.button("🔍 Analyze Clinical Note"):
         # TF-IDF Model
         # ----------------------------------------------------
 
-        if model_choice == "TF-IDF + Tuned Balanced Logistic Regression":
+        if model_choice == (
+            "TF-IDF + Tuned Balanced Logistic Regression"
+        ):
 
             features = tfidf.transform(
                 [clinical_note]
@@ -348,13 +368,34 @@ Medical Specialty Prediction
 
         else:
 
+            # ClinicalBERT is loaded ONLY when selected.
+            # This prevents the large transformer model
+            # from consuming memory during normal startup.
+
+            with st.spinner(
+                "Loading Bio_ClinicalBERT..."
+            ):
+
+                tokenizer, clinicalbert, device = (
+                    load_clinicalbert()
+                )
+
+                clinicalbert_model, label_encoder = (
+                    load_clinicalbert_classifier()
+                )
+
             embedding = generate_embedding(
-                clinical_note
+                clinical_note,
+                tokenizer,
+                clinicalbert,
+                device
             )
 
-            probabilities = clinicalbert_model.predict_proba(
-                embedding
-            )[0]
+            probabilities = (
+                clinicalbert_model.predict_proba(
+                    embedding
+                )[0]
+            )
 
             classes = label_encoder.inverse_transform(
                 np.arange(len(probabilities))
@@ -525,6 +566,7 @@ categories.
                 "TF-IDF + Tuned Balanced Logistic Regression",
 
                 "ClinicalBERT + Logistic Regression"
+
             ],
 
             "Representation": [
@@ -532,6 +574,7 @@ categories.
                 "TF-IDF word-frequency features",
 
                 "Contextual clinical embeddings"
+
             ],
 
             "Macro F1": [
@@ -539,6 +582,7 @@ categories.
                 "39.59%",
 
                 "9.19%"
+
             ],
 
             "Accuracy": [
@@ -546,7 +590,9 @@ categories.
                 "34.24%",
 
                 "19.3%"
+
             ]
+
         })
 
         st.table(
