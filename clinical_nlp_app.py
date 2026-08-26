@@ -1,10 +1,6 @@
 import streamlit as st
-import torch
 import joblib
-import numpy as np
 import pandas as pd
-
-from transformers import AutoTokenizer, AutoModel
 
 
 # ============================================================
@@ -19,82 +15,24 @@ st.set_page_config(
 
 
 # ============================================================
-# Load TF-IDF + Tuned Balanced Logistic Regression
+# Load Final TF-IDF + Balanced Logistic Regression Model
 # ============================================================
 
 @st.cache_resource
-def load_tfidf_model():
+def load_model():
 
     tfidf = joblib.load(
         "models/tfidf_vectorizer.pkl"
     )
 
     model = joblib.load(
-        "models/tuned_balanced_logistic_regression.pkl"
+        "models/tfidf_balanced_logistic_regression.pkl"
     )
 
     return tfidf, model
 
 
-# TF-IDF is lightweight enough to load at startup.
-tfidf, tfidf_model = load_tfidf_model()
-
-
-# ============================================================
-# Load ClinicalBERT ONLY WHEN SELECTED
-# ============================================================
-
-@st.cache_resource
-def load_clinicalbert():
-
-    model_name = "emilyalsentzer/Bio_ClinicalBERT"
-
-    tokenizer = AutoTokenizer.from_pretrained(
-        model_name
-    )
-
-    clinicalbert = AutoModel.from_pretrained(
-        model_name
-    )
-
-    clinicalbert.eval()
-
-    device = torch.device(
-        "cuda" if torch.cuda.is_available()
-        else "cpu"
-    )
-
-    clinicalbert.to(device)
-
-    return tokenizer, clinicalbert, device
-
-
-# IMPORTANT:
-# ClinicalBERT is NOT loaded here.
-# It will only load when the user selects it.
-
-
-# ============================================================
-# Load ClinicalBERT Classifier
-# ============================================================
-
-@st.cache_resource
-def load_clinicalbert_classifier():
-
-    classifier = joblib.load(
-        "models/clinicalbert_classifier.pkl"
-    )
-
-    label_encoder = joblib.load(
-        "models/clinicalbert_label_encoder.pkl"
-    )
-
-    return classifier, label_encoder
-
-
-# IMPORTANT:
-# ClinicalBERT classifier is also NOT loaded here.
-# It loads only when ClinicalBERT is selected.
+tfidf, model = load_model()
 
 
 # ============================================================
@@ -123,45 +61,6 @@ def clean_specialty(name):
 
 
 # ============================================================
-# ClinicalBERT Embedding Generator
-# ============================================================
-
-def generate_embedding(
-    text,
-    tokenizer,
-    clinicalbert,
-    device
-):
-
-    inputs = tokenizer(
-        text,
-        padding=True,
-        truncation=True,
-        max_length=256,
-        return_tensors="pt"
-    )
-
-    inputs = {
-        key: value.to(device)
-        for key, value in inputs.items()
-    }
-
-    with torch.no_grad():
-
-        outputs = clinicalbert(
-            **inputs
-        )
-
-    embedding = (
-        outputs.last_hidden_state[:, 0, :]
-        .cpu()
-        .numpy()
-    )
-
-    return embedding
-
-
-# ============================================================
 # Sidebar
 # ============================================================
 
@@ -182,35 +81,39 @@ Medical Transcriptions Dataset
 - 4,964 clinical notes
 - 40 medical specialties
 
-### Models
+### Final Model
 
-**TF-IDF + Tuned Balanced Logistic Regression**
+**TF-IDF + Balanced Logistic Regression**
 
-Traditional NLP model using TF-IDF representations
-with class-balanced Logistic Regression.
-
-**Bio_ClinicalBERT + Logistic Regression**
-
-Transformer-based model using contextual clinical
-embeddings.
+Traditional NLP classification model using TF-IDF
+representations with class-balanced Logistic Regression.
 
 ### Technologies
 
 - Python
 - Scikit-learn
-- PyTorch
-- Hugging Face Transformers
+- Pandas
+- TF-IDF
+- Logistic Regression
 - Streamlit
+
+### Model Performance
+
+**Accuracy:** 34.24%
+
+**Macro F1:** 39.59%
 
 ### Deployment
 
-☁️ Azure App Service
+☁️ Streamlit
 
-Future development:
+### Future Development
 
 🔗 FHIR / EHR Integration
 
 🏥 Healthcare NLP Automation
+
+🤖 Transformer Fine-Tuning
 """
 )
 
@@ -224,17 +127,21 @@ st.title(
 )
 
 st.caption(
-    "ClinicalBERT is loaded only when its model is selected."
+    "TF-IDF + Balanced Logistic Regression"
 )
 
 st.write(
 """
-This application demonstrates how Natural Language
-Processing can classify unstructured clinical notes
-into medical specialties using both traditional
-machine learning and transformer-based approaches.
+This application demonstrates how Natural Language Processing
+can classify unstructured clinical notes into medical specialties
+using a class-balanced machine learning model.
 """
 )
+
+
+# ============================================================
+# Educational Disclaimer
+# ============================================================
 
 st.warning(
 """
@@ -243,23 +150,6 @@ st.warning(
 This system is not intended for clinical diagnosis,
 medical decision-making, or patient care.
 """
-)
-
-
-# ============================================================
-# Model Selection
-# ============================================================
-
-model_choice = st.selectbox(
-    "Select NLP Model",
-    [
-        "TF-IDF + Tuned Balanced Logistic Regression",
-        "ClinicalBERT + Logistic Regression"
-    ],
-    help=(
-        "ClinicalBERT is loaded only when selected "
-        "to reduce memory usage."
-    )
 )
 
 
@@ -296,6 +186,10 @@ example_choice = st.selectbox(
 )
 
 
+# ============================================================
+# Clinical Note Input
+# ============================================================
+
 clinical_note = st.text_area(
     "Clinical Note",
     value=examples[example_choice],
@@ -312,140 +206,48 @@ if st.button("🔍 Analyze Clinical Note"):
     if clinical_note.strip():
 
         # ----------------------------------------------------
-        # TF-IDF Model
+        # Transform Clinical Note Using Saved TF-IDF Vectorizer
         # ----------------------------------------------------
 
-        if model_choice == (
-            "TF-IDF + Tuned Balanced Logistic Regression"
-        ):
-
-            features = tfidf.transform(
-                [clinical_note]
-            )
-
-            probabilities = tfidf_model.predict_proba(
-                features
-            )[0]
-
-            classes = tfidf_model.classes_
-
-            results = pd.DataFrame({
-
-                "Specialty": classes,
-
-                "Probability": probabilities
-
-            })
-
-            pipeline = """
-Clinical Note
-
-↓
-
-TF-IDF Vectorization
-
-↓
-
-Tuned Balanced Logistic Regression
-
-↓
-
-Medical Specialty Prediction
-"""
-
-            model_name = (
-                "TF-IDF + Tuned Balanced Logistic Regression"
-            )
-
-            performance_f1 = "39.59%"
-
-            performance_accuracy = "34.24%"
+        features = tfidf.transform(
+            [clinical_note]
+        )
 
 
         # ----------------------------------------------------
-        # ClinicalBERT Model
+        # Generate Prediction Probabilities
         # ----------------------------------------------------
 
-        else:
+        probabilities = model.predict_proba(
+            features
+        )[0]
 
-            # ClinicalBERT is loaded ONLY when selected.
-            # This prevents the large transformer model
-            # from consuming memory during normal startup.
 
-            with st.spinner(
-                "Loading Bio_ClinicalBERT..."
-            ):
-
-                tokenizer, clinicalbert, device = (
-                    load_clinicalbert()
-                )
-
-                clinicalbert_model, label_encoder = (
-                    load_clinicalbert_classifier()
-                )
-
-            embedding = generate_embedding(
-                clinical_note,
-                tokenizer,
-                clinicalbert,
-                device
-            )
-
-            probabilities = (
-                clinicalbert_model.predict_proba(
-                    embedding
-                )[0]
-            )
-
-            classes = label_encoder.inverse_transform(
-                np.arange(len(probabilities))
-            )
-
-            results = pd.DataFrame({
-
-                "Specialty": classes,
-
-                "Probability": probabilities
-
-            })
-
-            pipeline = """
-Clinical Note
-
-↓
-
-Bio_ClinicalBERT
-
-↓
-
-768-Dimensional Contextual Embedding
-
-↓
-
-Logistic Regression
-
-↓
-
-Medical Specialty Prediction
-"""
-
-            model_name = (
-                "ClinicalBERT + Logistic Regression"
-            )
-
-            performance_f1 = "9.19%"
-
-            performance_accuracy = "19.3%"
+        classes = model.classes_
 
 
         # ----------------------------------------------------
-        # Sort Predictions
+        # Create Prediction Results
         # ----------------------------------------------------
+
+        results = pd.DataFrame({
+
+            "Specialty": classes,
+
+            "Probability": probabilities
+
+        })
+
 
         results = results.sort_values(
             "Probability",
             ascending=False
         )
+
+
+        # ----------------------------------------------------
+        # Top Prediction
+        # ----------------------------------------------------
 
         top_prediction = results.iloc[0]
 
@@ -454,6 +256,27 @@ Medical Specialty Prediction
         )
 
         confidence = top_prediction["Probability"]
+
+
+        # ----------------------------------------------------
+        # Pipeline Description
+        # ----------------------------------------------------
+
+        pipeline = """
+Clinical Note
+
+↓
+
+TF-IDF Vectorization
+
+↓
+
+Balanced Logistic Regression
+
+↓
+
+Medical Specialty Prediction
+"""
 
 
         # ====================================================
@@ -465,7 +288,7 @@ Medical Specialty Prediction
         )
 
         st.info(
-            f"Model: {model_name}  |  "
+            f"Model: TF-IDF + Balanced Logistic Regression  |  "
             f"Confidence: {confidence:.2%}"
         )
 
@@ -489,6 +312,7 @@ by qualified healthcare professionals.
             "Top 3 Possible Specialties"
         )
 
+
         for _, row in results.head(3).iterrows():
 
             specialty = clean_specialty(
@@ -497,13 +321,16 @@ by qualified healthcare professionals.
 
             probability = row["Probability"]
 
+
             st.write(
                 f"**{specialty}**"
             )
 
+
             st.progress(
                 float(probability)
             )
+
 
             st.write(
                 f"Probability: {probability:.2%}"
@@ -518,32 +345,37 @@ by qualified healthcare professionals.
         # ====================================================
 
         st.subheader(
-            "Model Performance"
+            "Final Model Performance"
         )
 
+
         col1, col2 = st.columns(2)
+
 
         with col1:
 
             st.metric(
                 "Test Accuracy",
-                performance_accuracy
+                "34.24%"
             )
+
 
         with col2:
 
             st.metric(
                 "Macro F1",
-                performance_f1
+                "39.59%"
             )
 
 
         st.caption(
 """
-Performance reflects the current experimental evaluation
-on the Medical Transcriptions Dataset. Results are affected
-by class imbalance and the number of medical specialty
-categories.
+Performance reflects the held-out test-set evaluation
+on the Medical Transcriptions Dataset.
+
+Macro F1 was emphasized as the primary model-selection
+metric because of substantial class imbalance across
+medical specialties.
 """
         )
 
@@ -552,51 +384,29 @@ categories.
 
 
         # ====================================================
-        # Model Comparison
+        # Model Selection
         # ====================================================
 
         st.subheader(
-            "Traditional NLP vs Transformer NLP"
+            "Why This Model Was Selected"
         )
 
-        comparison = pd.DataFrame({
 
-            "Model": [
+        st.write(
+"""
+TF-IDF + Balanced Logistic Regression was selected as the
+final model because it achieved the strongest Macro F1-score
+among the evaluated approaches.
 
-                "TF-IDF + Tuned Balanced Logistic Regression",
+The model achieved a Macro F1-score of 39.59%, providing the
+strongest overall balance between precision and recall across
+the medical specialty classes.
 
-                "ClinicalBERT + Logistic Regression"
-
-            ],
-
-            "Representation": [
-
-                "TF-IDF word-frequency features",
-
-                "Contextual clinical embeddings"
-
-            ],
-
-            "Macro F1": [
-
-                "39.59%",
-
-                "9.19%"
-
-            ],
-
-            "Accuracy": [
-
-                "34.24%",
-
-                "19.3%"
-
-            ]
-
-        })
-
-        st.table(
-            comparison
+A ClinicalBERT embedding-based approach was also evaluated,
+but the fixed pretrained ClinicalBERT representation combined
+with Logistic Regression did not outperform the TF-IDF approach
+in this experiment.
+"""
         )
 
 
@@ -611,8 +421,10 @@ categories.
             "Clinical NLP Pipeline"
         )
 
-        st.write(
-            pipeline
+
+        st.code(
+            pipeline,
+            language="text"
         )
 
 
@@ -626,6 +438,7 @@ categories.
         st.subheader(
             "Potential Healthcare Applications"
         )
+
 
         st.write(
 """
