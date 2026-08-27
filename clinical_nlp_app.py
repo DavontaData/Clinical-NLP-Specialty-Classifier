@@ -22,11 +22,11 @@ st.set_page_config(
 def load_model():
 
     tfidf = joblib.load(
-        "models/tfidf_vectorizer.pkl"
+        "tfidf_vectorizer.pkl"
     )
 
     model = joblib.load(
-        "models/tfidf_balanced_logistic_regression.pkl"
+        "tfidf_balanced_logistic_regression.pkl"
     )
 
     return tfidf, model
@@ -93,6 +93,7 @@ representations with class-balanced Logistic Regression.
 - Python
 - Scikit-learn
 - Pandas
+- NumPy
 - TF-IDF
 - Logistic Regression
 - Streamlit
@@ -221,7 +222,6 @@ if st.button("🔍 Analyze Clinical Note"):
         probabilities = model.predict_proba(
             features
         )[0]
-
 
         classes = model.classes_
 
@@ -402,10 +402,13 @@ The model achieved a Macro F1-score of 39.59%, providing the
 strongest overall balance between precision and recall across
 the medical specialty classes.
 
-A ClinicalBERT embedding-based approach was also evaluated,
-but the fixed pretrained ClinicalBERT representation combined
-with Logistic Regression did not outperform the TF-IDF approach
-in this experiment.
+Multinomial Naive Bayes achieved a Macro F1-score of 39.13%,
+while the ClinicalBERT + Logistic Regression approach achieved
+a Macro F1-score of 22.40%.
+
+The ClinicalBERT experiment used pretrained frozen embeddings
+rather than fine-tuning the transformer specifically for this
+classification task.
 """
         )
 
