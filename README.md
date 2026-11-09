@@ -12,7 +12,7 @@
 
 ### Clinical NLP Specialty Classifier
 
-**[🚀 Launch the Clinical NLP Specialty Classifier](https://clinical-nlp-specialty-classifier-bke3ftb2eegbc5bm.canadacentral-01.azurewebsites.net/)**
+**https://cautious-system-7vj6r6q6w7q62rv9p-8501.app.github.dev/**
 
 The deployed application allows users to submit clinical text and receive a predicted medical specialty using the trained NLP classification pipeline.
 
