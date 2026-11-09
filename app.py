@@ -17,3 +17,9 @@ import joblib
 import os
 
 from preprocessing import preprocess_clinical_text
+
+
+
+vectorizer = joblib.load("tfidf_vectorizer.pkl")
+
+model = joblib.load("tfidf_logistic_regression.pkl")
