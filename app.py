@@ -1,8 +1,8 @@
-
-import streamlit as st
-import pandas as pd
-import joblib
 import os
+
+import joblib
+import pandas as pd
+import streamlit as st
 
 from preprocessing import preprocess_clinical_text
 
@@ -14,12 +14,12 @@ from preprocessing import preprocess_clinical_text
 st.set_page_config(
     page_title="Clinical NLP Research Application",
     page_icon="🩺",
-    layout="wide"
+    layout="wide",
 )
 
 
 # ============================================================
-# 2. CONSTANTS
+# 2. PROJECT INFORMATION AND VERIFIED MODEL RESULTS
 # ============================================================
 
 PROJECT_TITLE = (
@@ -27,21 +27,62 @@ PROJECT_TITLE = (
     "Medical Specialty Classification"
 )
 
-RESEARCH_QUESTION = """
-Can Natural Language Processing and Machine Learning classify
-clinical transcription documents into their corresponding medical
-specialties using only the textual content of the documents, and
-how does traditional TF-IDF-based text representation compare
-with pretrained Bio_ClinicalBERT contextual embeddings in
-classification performance?
-"""
+RESEARCH_QUESTION = (
+    "Can Natural Language Processing and Machine Learning classify "
+    "clinical transcription documents into their corresponding medical "
+    "specialties using only the textual content of the documents, and "
+    "how does traditional TF-IDF-based text representation compare with "
+    "pretrained Bio_ClinicalBERT contextual embeddings in "
+    "classification performance?"
+)
 
-METRICS_FILE = "model_comparison.csv"
+# Verified results from your model comparison tables.
+# All values are percentages.
+
+MODEL_RESULTS = pd.DataFrame(
+    [
+        {
+            "Model": "TF-IDF + Balanced Multinomial Naive Bayes",
+            "Accuracy (%)": 33.33,
+            "Macro Precision (%)": 33.97,
+            "Macro Recall (%)": 60.82,
+            "Macro F1 (%)": 38.39,
+            "Weighted F1 (%)": 29.24,
+        },
+        {
+            "Model": "TF-IDF + Balanced Logistic Regression",
+            "Accuracy (%)": 34.04,
+            "Macro Precision (%)": 34.36,
+            "Macro Recall (%)": 52.32,
+            "Macro F1 (%)": 39.11,
+            "Weighted F1 (%)": 30.05,
+        },
+        {
+            "Model": "TF-IDF + Tuned Balanced Logistic Regression",
+            "Accuracy (%)": 34.04,
+            "Macro Precision (%)": 34.36,
+            "Macro Recall (%)": 52.32,
+            "Macro F1 (%)": 39.11,
+            "Weighted F1 (%)": 30.05,
+        },
+        {
+            "Model": (
+                "ClinicalBERT Embeddings + Balanced Logistic Regression"
+            ),
+            "Accuracy (%)": 26.89,
+            "Macro Precision (%)": 21.51,
+            "Macro Recall (%)": 30.11,
+            "Macro F1 (%)": 24.06,
+            "Weighted F1 (%)": 23.77,
+        },
+    ]
+)
+
 SPECIALTY_FILE = "specialty_performance.csv"
 
 
 # ============================================================
-# 3. LOAD MODEL ARTIFACTS
+# 3. LOAD THE SELECTED LIVE CLASSIFICATION MODEL
 # ============================================================
 
 @st.cache_resource
@@ -55,32 +96,25 @@ def load_model_artifacts():
 
 
 try:
+
     vectorizer, model = load_model_artifacts()
 
 except Exception as error:
 
     st.error(
-        "Unable to load the trained model artifacts. "
-        "Make sure the model files are in the application directory."
+        "The live classification model could not be loaded. "
+        "Confirm that tfidf_vectorizer.pkl and "
+        "tfidf_logistic_regression.pkl are in the same folder as app.py."
     )
 
     st.exception(error)
+
     st.stop()
 
 
 # ============================================================
-# 4. LOAD RESEARCH RESULTS
+# 4. OPTIONAL SPECIALTY-LEVEL RESULTS
 # ============================================================
-
-@st.cache_data
-def load_comparison_results():
-
-    if os.path.exists(METRICS_FILE):
-
-        return pd.read_csv(METRICS_FILE)
-
-    return None
-
 
 @st.cache_data
 def load_specialty_results():
@@ -92,8 +126,6 @@ def load_specialty_results():
     return None
 
 
-comparison_results = load_comparison_results()
-
 specialty_results = load_specialty_results()
 
 
@@ -101,23 +133,35 @@ specialty_results = load_specialty_results()
 # 5. PREDICTION FUNCTION
 # ============================================================
 
-def predict_specialty(clinical_note):
+def predict_specialty(clinical_note: str, top_n: int = 3):
 
+    # Step 1: Preprocess clinical text
     cleaned_text = preprocess_clinical_text(clinical_note)
 
+    if not cleaned_text or not cleaned_text.strip():
+
+        raise ValueError(
+            "The note contains no usable text after preprocessing."
+        )
+
+    # Step 2: Convert text into TF-IDF features
     text_features = vectorizer.transform([cleaned_text])
 
+    # Step 3: Generate prediction probabilities
     probabilities = model.predict_proba(text_features)[0]
 
-    top_indices = probabilities.argsort()[-3:][::-1]
+    # Step 4: Identify the highest-scoring classes
+    number_to_return = min(top_n, len(model.classes_))
 
+    top_indices = probabilities.argsort()[-number_to_return:][::-1]
+
+    # Step 5: Organize predictions
     top_predictions = [
 
         {
-            "specialty": model.classes_[index],
+            "specialty": str(model.classes_[index]),
 
-            "probability": float(probabilities[index])
-
+            "probability": float(probabilities[index]),
         }
 
         for index in top_indices
@@ -128,46 +172,42 @@ def predict_specialty(clinical_note):
 
 
 # ============================================================
-# 6. APPLICATION HEADER
+# 6. APPLICATION HEADER AND NAVIGATION
 # ============================================================
 
 st.title("🩺 Clinical NLP Research Application")
 
 st.write(
     """
-    An interactive research application investigating the use of
-    Natural Language Processing and Machine Learning to classify
-    clinical transcription documents into medical specialties.
+    An interactive research prototype exploring automated medical
+    specialty classification from clinical transcription text.
     """
 )
 
 st.caption(
-    "Research prototype | Clinical NLP | Machine Learning"
+    "Research prototype | Clinical NLP | Machine Learning | Streamlit"
 )
 
-st.divider()
-
-
-# ============================================================
-# 7. RESEARCH NAVIGATION
-# ============================================================
+# Sidebar navigation
 
 page = st.sidebar.radio(
 
     "Research Navigation",
 
     [
-
         "Research Overview",
-
         "Clinical Note Classification",
-
         "Model Performance Comparison",
-
-        "Research Findings"
-
+        "Research Findings",
     ]
 
+)
+
+st.sidebar.divider()
+
+st.sidebar.caption(
+    "The live classifier uses the selected TF-IDF + "
+    "Balanced Logistic Regression model."
 )
 
 
@@ -183,14 +223,12 @@ if page == "Research Overview":
 
     st.write(
         """
-        Healthcare organizations generate substantial amounts
-        of unstructured clinical documentation.
+        Healthcare organizations generate large amounts of unstructured
+        clinical documentation. These documents contain useful clinical
+        information, but their free-text format can make automated
+        organization and analysis challenging.
 
-        These documents contain valuable clinical information,
-        but their free-text format makes automated organization
-        and analysis challenging.
-
-        This research investigates how Natural Language Processing
+        This project investigates whether Natural Language Processing
         and machine learning can classify clinical transcription
         documents into their corresponding medical specialties.
         """
@@ -212,11 +250,11 @@ if page == "Research Overview":
 
         "Evaluate class-balanced traditional machine learning classifiers.",
 
-        "Generate contextual clinical text embeddings using pretrained ClinicalBERT.",
+        "Generate contextual clinical text embeddings using pretrained Bio_ClinicalBERT.",
 
         "Compare traditional TF-IDF representations with ClinicalBERT embeddings.",
 
-        "Identify the strongest-performing model using Macro F1-score."
+        "Use Macro F1-score as the primary model-selection metric.",
 
     ]
 
@@ -230,64 +268,67 @@ if page == "Research Overview":
 
     col1, col2 = st.columns(2)
 
-    with col1:
+    col1.metric(
+        "Cleaned clinical documents",
+        "4,964"
+    )
 
-        st.metric(
-            "Clinical Documents",
-            "4,964"
-        )
-
-    with col2:
-
-        st.metric(
-            "Medical Specialties",
-            "40"
-        )
+    col2.metric(
+        "Medical specialties",
+        "40"
+    )
 
     st.caption(
         "Dataset: MTSamples clinical transcription dataset. "
-        "Document count reflects the cleaned dataset described "
-        "in the research notebook."
+        "Counts are based on the project information supplied."
     )
 
     st.divider()
 
     st.subheader("Research Methodology")
 
-    st.markdown(
-        """
-        **Traditional NLP Approach**
+    col1, col2 = st.columns(2)
 
-        1. Clinical text preprocessing
-        2. TF-IDF feature extraction
-        3. Class-balanced Logistic Regression
-        4. Multinomial Naive Bayes
-        5. Hyperparameter tuning
+    with col1:
 
-        **Transformer-Based NLP Approach**
+        st.markdown("**Traditional NLP Approach**")
 
-        1. Clinical text preprocessing
-        2. Pretrained Bio_ClinicalBERT contextual embeddings
-        3. Extraction of the 768-dimensional CLS representation
-        4. Class-balanced Logistic Regression
+        st.markdown(
+            """
+            1. Clinical text preprocessing
+            2. TF-IDF feature extraction
+            3. Class-balanced Logistic Regression
+            4. Class-balanced Multinomial Naive Bayes
+            5. Logistic Regression hyperparameter tuning
+            """
+        )
 
-        ClinicalBERT was used as a frozen feature extractor,
-        not fine-tuned end-to-end.
-        """
+    with col2:
+
+        st.markdown("**Transformer-Based NLP Approach**")
+
+        st.markdown(
+            """
+            1. Clinical text preprocessing
+            2. Pretrained Bio_ClinicalBERT
+            3. Frozen contextual embedding extraction
+            4. Class-balanced Logistic Regression
+            """
+        )
+
+    st.warning(
+        "Bio_ClinicalBERT was used as a frozen feature extractor "
+        "in this experiment; it was not fine-tuned end-to-end."
     )
 
     st.divider()
 
-    st.subheader("Model Evaluation Strategy")
+    st.subheader("Model Evaluation")
 
     st.write(
         """
-        Both approaches are evaluated using the same held-out
-        test dataset and classification metrics.
-
-        Macro F1-score is emphasized as the primary model-selection
-        metric because the dataset contains imbalanced specialty
-        classes.
+        Macro F1 is emphasized because it gives each specialty equal
+        weight, which is useful when class frequencies are imbalanced.
         """
     )
 
@@ -312,16 +353,13 @@ elif page == "Clinical Note Classification":
 
     st.write(
         """
-        This section demonstrates the selected
-        TF-IDF + Class-Balanced Logistic Regression model.
-
-        Enter a clinical transcription to generate a predicted
-        medical specialty.
+        Enter a clinical transcription to generate the model's
+        highest-ranked medical specialty predictions.
         """
     )
 
     st.caption(
-        "Model: TF-IDF + Class-Balanced Logistic Regression"
+        "Live model: TF-IDF + Balanced Logistic Regression"
     )
 
     clinical_note = st.text_area(
@@ -331,35 +369,26 @@ elif page == "Clinical Note Classification":
         height=250,
 
         placeholder=(
-            "Example: Patient presents with chest pain and "
-            "shortness of breath. ECG shows ST-segment elevation. "
+            "Example: Patient presents with chest pain and shortness "
+            "of breath. ECG shows ST-segment elevation. "
             "Cardiology consultation requested."
-        )
+        ),
 
     )
 
-    if st.button(
-        "Classify Clinical Note",
-        type="primary"
-    ):
+    if st.button("Classify Clinical Note", type="primary"):
 
         if not clinical_note.strip():
 
-            st.warning(
-                "Please enter a clinical note."
-            )
+            st.warning("Please enter a clinical note first.")
 
         else:
 
             try:
 
-                with st.spinner(
-                    "Analyzing clinical documentation..."
-                ):
+                with st.spinner("Analyzing clinical documentation..."):
 
-                    predictions = predict_specialty(
-                        clinical_note
-                    )
+                    predictions = predict_specialty(clinical_note)
 
                 st.divider()
 
@@ -369,30 +398,24 @@ elif page == "Clinical Note Classification":
 
                 col1, col2 = st.columns(2)
 
-                with col1:
+                col1.metric(
+                    "Top Predicted Specialty",
+                    best_prediction["specialty"]
+                )
 
-                    st.metric(
-                        "Predicted Medical Specialty",
-                        best_prediction["specialty"]
-                    )
+                col2.metric(
+                    "Top Model Probability",
+                    f"{best_prediction['probability']:.2%}"
+                )
 
-                with col2:
-
-                    st.metric(
-                        "Top Model Probability",
-                        f"{best_prediction['probability']:.2%}"
-                    )
-
-                st.divider()
-
-                st.subheader("Top Three Predicted Specialties")
+                st.subheader("Top Specialty Predictions")
 
                 for rank, prediction in enumerate(
                     predictions,
                     start=1
                 ):
 
-                    st.write(
+                    st.markdown(
                         f"**{rank}. {prediction['specialty']}**"
                     )
 
@@ -407,16 +430,16 @@ elif page == "Clinical Note Classification":
 
                 st.info(
                     """
-                    These values are model-generated class probabilities.
-                    They should not be interpreted as clinically validated
-                    confidence scores.
+                    These are model-generated class probabilities,
+                    not clinically validated confidence scores.
                     """
                 )
 
             except Exception as error:
 
                 st.error(
-                    "An error occurred during classification."
+                    "The clinical note could not be classified. "
+                    "Check the preprocessing function and saved model files."
                 )
 
                 st.exception(error)
@@ -432,9 +455,9 @@ elif page == "Model Performance Comparison":
 
     st.write(
         """
-        This section addresses the second part of the research
-        question by comparing traditional TF-IDF features with
-        pretrained ClinicalBERT contextual embeddings.
+        This comparison addresses how TF-IDF text representations
+        performed relative to frozen Bio_ClinicalBERT contextual
+        embeddings in the reported experiment.
         """
     )
 
@@ -444,115 +467,98 @@ elif page == "Model Performance Comparison":
         """
         **Traditional NLP**
 
-        - TF-IDF + Class-Balanced Logistic Regression
-        - TF-IDF + Class-Balanced Multinomial Naive Bayes
-        - TF-IDF + Tuned Class-Balanced Logistic Regression
+        - TF-IDF + Balanced Multinomial Naive Bayes
+        - TF-IDF + Balanced Logistic Regression
+        - TF-IDF + Tuned Balanced Logistic Regression
 
         **Transformer-Based NLP**
 
-        - Bio_ClinicalBERT Embeddings + Class-Balanced
-          Logistic Regression
+        - ClinicalBERT Embeddings + Balanced Logistic Regression
         """
     )
 
     st.divider()
 
-    st.subheader("Evaluation Metrics")
+    st.subheader("Reported Evaluation Results")
+
+    st.dataframe(
+        MODEL_RESULTS,
+        use_container_width=True,
+        hide_index=True,
+    )
+
+    st.caption(
+        "Values are percentages transcribed from the model-comparison "
+        "tables supplied for this project."
+    )
+
+    st.divider()
+
+    st.subheader("Macro F1 Comparison")
+
+    macro_f1_chart = (
+
+        MODEL_RESULTS[["Model", "Macro F1 (%)"]]
+
+        .set_index("Model")
+
+        .sort_values("Macro F1 (%)", ascending=False)
+
+    )
+
+    st.bar_chart(macro_f1_chart)
+
+    best_model = MODEL_RESULTS.loc[
+        MODEL_RESULTS["Macro F1 (%)"].idxmax()
+    ]
+
+    st.success(
+        f"Highest reported Macro F1: {best_model['Model']} "
+        f"({best_model['Macro F1 (%)']:.2f}%)."
+    )
+
+    st.divider()
+
+    st.subheader("Compare the Two Primary Approaches")
+
+    tfidf_row = MODEL_RESULTS[
+
+        MODEL_RESULTS["Model"]
+        == "TF-IDF + Balanced Logistic Regression"
+
+    ].iloc[0]
+
+    bert_row = MODEL_RESULTS[
+
+        MODEL_RESULTS["Model"]
+        == "ClinicalBERT Embeddings + Balanced Logistic Regression"
+
+    ].iloc[0]
+
+    metric_cols = st.columns(3)
+
+    metric_cols[0].metric(
+        "TF-IDF Macro F1",
+        f"{tfidf_row['Macro F1 (%)']:.2f}%"
+    )
+
+    metric_cols[1].metric(
+        "ClinicalBERT Macro F1",
+        f"{bert_row['Macro F1 (%)']:.2f}%"
+    )
+
+    metric_cols[2].metric(
+        "Difference",
+        f"{tfidf_row['Macro F1 (%)'] - bert_row['Macro F1 (%)']:.2f} pp"
+    )
 
     st.write(
         """
-        Macro F1 is the primary comparison metric.
-        Macro averaging gives each specialty equal weight,
-        helping account for class imbalance.
+        In the supplied results, TF-IDF + Balanced Logistic Regression
+        achieved a higher Macro F1 than the frozen ClinicalBERT
+        embedding approach.
         """
     )
-
-    if comparison_results is not None:
-
-        required_columns = [
-
-            "Model",
-
-            "Accuracy (%)",
-
-            "Macro Precision (%)",
-
-            "Macro Recall (%)",
-
-            "Macro F1 (%)",
-
-            "Weighted F1 (%)"
-
-        ]
-
-        missing_columns = [
-
-            col for col in required_columns
-
-            if col not in comparison_results.columns
-
-        ]
-
-        if missing_columns:
-
-            st.error(
-                "The model comparison CSV is missing these columns: "
-                + ", ".join(missing_columns)
-            )
-
-        else:
-
-            st.dataframe(
-                comparison_results,
-                use_container_width=True,
-                hide_index=True
-            )
-
-            st.divider()
-
-            st.subheader("Macro F1 Performance Comparison")
-
-            chart_data = comparison_results.set_index(
-                "Model"
-            )[["Macro F1 (%)"]]
-
-            st.bar_chart(chart_data)
-
-            best_model = comparison_results.loc[
-                comparison_results["Macro F1 (%)"].idxmax()
-            ]
-
-            st.success(
-                f"Highest Macro F1 in the uploaded evaluation: "
-                f"{best_model['Model']} "
-                f"({best_model['Macro F1 (%)']:.2f}%)"
-            )
-
-            st.caption(
-                "Model comparison is based on the supplied "
-                "held-out test-set evaluation results."
-            )
-
-    else:
-
-        st.warning(
-            f"Place your verified {METRICS_FILE} file in the "
-            "same directory as app.py to display the model comparison."
-        )
-
-        st.code(
-            """
-Model,Accuracy (%),Macro Precision (%),Macro Recall (%),Macro F1 (%),Weighted F1 (%)
-TF-IDF + Balanced Logistic Regression,0,0,0,0,0
-Bio_ClinicalBERT Embeddings + Balanced Logistic Regression,0,0,0,0,0
-            """,
-            language="csv"
-        )
-
-        st.caption(
-            "Example format only. Replace the zero values with "
-            "your verified notebook results."
-        )
 
 
 # ============================================================
@@ -563,136 +569,80 @@ elif page == "Research Findings":
 
     st.header("Research Findings and Interpretation")
 
+    st.subheader("Main Finding")
+
+    tfidf_row = MODEL_RESULTS[
+
+        MODEL_RESULTS["Model"]
+        == "TF-IDF + Balanced Logistic Regression"
+
+    ].iloc[0]
+
+    bert_row = MODEL_RESULTS[
+
+        MODEL_RESULTS["Model"]
+        == "ClinicalBERT Embeddings + Balanced Logistic Regression"
+
+    ].iloc[0]
+
+    macro_f1_difference = (
+
+        tfidf_row["Macro F1 (%)"]
+        - bert_row["Macro F1 (%)"]
+
+    )
+
+    col1, col2, col3 = st.columns(3)
+
+    col1.metric(
+        "TF-IDF Macro F1",
+        f"{tfidf_row['Macro F1 (%)']:.2f}%"
+    )
+
+    col2.metric(
+        "ClinicalBERT Macro F1",
+        f"{bert_row['Macro F1 (%)']:.2f}%"
+    )
+
+    col3.metric(
+        "Difference",
+        f"{macro_f1_difference:.2f} percentage points"
+    )
+
     st.write(
         """
-        This section interprets the experimental results and
-        discusses the implications of the comparison between
-        traditional NLP and transformer-based NLP.
+        The TF-IDF + Balanced Logistic Regression model achieved
+        higher reported performance than the frozen ClinicalBERT
+        embedding + Balanced Logistic Regression model across all
+        five metrics in the supplied comparison.
         """
     )
 
-    if comparison_results is not None:
+    st.subheader("Interpretation")
 
-        required_columns = [
-            "Model",
-            "Macro F1 (%)",
-            "Macro Recall (%)"
-        ]
+    st.markdown(
+        """
+        - The TF-IDF + Balanced Logistic Regression model achieved the
+          highest Macro F1 among the two primary approaches.
 
-        if all(
-            col in comparison_results.columns
-            for col in required_columns
-        ):
+        - The balanced Multinomial Naive Bayes model achieved the
+          highest Macro Recall among the three TF-IDF configurations.
 
-            best_model = comparison_results.loc[
-                comparison_results["Macro F1 (%)"].idxmax()
-            ]
+        - The tuned Logistic Regression results shown were identical
+          to the untuned Logistic Regression results.
 
-            st.subheader("Best Performing Model")
+        - The results do not establish that TF-IDF is universally
+          superior to transformer-based models.
+        """
+    )
 
-            st.metric(
-                "Highest Macro F1",
-                f"{best_model['Macro F1 (%)']:.2f}%"
-            )
-
-            st.write(
-                f"Based on the uploaded evaluation results, "
-                f"**{best_model['Model']}** achieved the highest "
-                f"Macro F1-score."
-            )
-
-            bert_rows = comparison_results[
-                comparison_results["Model"].str.contains(
-                    "ClinicalBERT",
-                    case=False,
-                    na=False
-                )
-            ]
-
-            tfidf_rows = comparison_results[
-                comparison_results["Model"].str.contains(
-                    "TF-IDF",
-                    case=False,
-                    na=False
-                )
-            ]
-
-            if not bert_rows.empty and not tfidf_rows.empty:
-
-                best_tfidf = tfidf_rows.loc[
-                    tfidf_rows["Macro F1 (%)"].idxmax()
-                ]
-
-                bert_model = bert_rows.iloc[0]
-
-                difference = (
-                    best_tfidf["Macro F1 (%)"]
-                    - bert_model["Macro F1 (%)"]
-                )
-
-                st.divider()
-
-                st.subheader("TF-IDF vs. ClinicalBERT")
-
-                col1, col2, col3 = st.columns(3)
-
-                col1.metric(
-                    "Best TF-IDF Macro F1",
-                    f"{best_tfidf['Macro F1 (%)']:.2f}%"
-                )
-
-                col2.metric(
-                    "ClinicalBERT Macro F1",
-                    f"{bert_model['Macro F1 (%)']:.2f}%"
-                )
-
-                col3.metric(
-                    "Difference",
-                    f"{abs(difference):.2f} percentage points",
-                    delta=(
-                        f"{'TF-IDF higher' if difference >= 0 else 'ClinicalBERT higher'}"
-                    )
-                )
-
-                if difference > 0:
-
-                    st.write(
-                        """
-                        The strongest TF-IDF configuration achieved
-                        a higher Macro F1-score than the ClinicalBERT
-                        embedding configuration in this evaluation.
-                        """
-                    )
-
-                elif difference < 0:
-
-                    st.write(
-                        """
-                        The ClinicalBERT embedding configuration
-                        achieved a higher Macro F1-score than the
-                        strongest TF-IDF configuration.
-                        """
-                    )
-
-                else:
-
-                    st.write(
-                        "Both approaches achieved the same Macro F1-score."
-                    )
-
-        else:
-
-            st.warning(
-                "The comparison file does not contain all the "
-                "columns needed for research interpretation."
-            )
-
-    else:
-
-        st.info(
-            "Verified model comparison results are required "
-            "before displaying quantitative research findings."
-        )
+    st.warning(
+        """
+        The ClinicalBERT experiment used frozen embeddings followed
+        by Logistic Regression. These findings should not be generalized
+        to end-to-end fine-tuned ClinicalBERT models.
+        """
+    )
 
     st.divider()
 
@@ -700,44 +650,58 @@ elif page == "Research Findings":
 
     if specialty_results is not None:
 
-        required_specialty_columns = [
+        required_columns = [
+
             "Specialty",
             "precision",
             "recall",
             "f1-score",
-            "support"
+            "support",
+
         ]
 
-        if all(
-            col in specialty_results.columns
-            for col in required_specialty_columns
-        ):
+        missing_columns = [
 
-            st.dataframe(
-                specialty_results.sort_values(
-                    "f1-score",
-                    ascending=True
-                ),
-                use_container_width=True,
-                hide_index=True
-            )
+            column
 
-            st.bar_chart(
-                specialty_results.set_index("Specialty")[
-                    ["f1-score"]
-                ]
+            for column in required_columns
+
+            if column not in specialty_results.columns
+
+        ]
+
+        if missing_columns:
+
+            st.error(
+                "The specialty performance CSV is missing: "
+                + ", ".join(missing_columns)
             )
 
         else:
 
-            st.warning(
-                "The specialty performance file has an unexpected format."
+            specialty_display = specialty_results.sort_values(
+                "f1-score",
+                ascending=False
+            )
+
+            st.dataframe(
+                specialty_display,
+                use_container_width=True,
+                hide_index=True
+            )
+
+            st.subheader("Specialty-Level F1 Scores")
+
+            st.bar_chart(
+                specialty_results.set_index("Specialty")[["f1-score"]]
             )
 
     else:
 
         st.info(
-            f"Add {SPECIALTY_FILE} to display class-level performance."
+            f"Optional: add {SPECIALTY_FILE} to the application folder "
+            "to display precision, recall, F1-score, and support "
+            "for individual specialties."
         )
 
     st.divider()
@@ -746,17 +710,16 @@ elif page == "Research Findings":
 
     st.markdown(
         """
-        - The dataset contains substantial class imbalance.
-        - Some specialties have relatively few clinical documents.
-        - ClinicalBERT was used as a frozen feature extractor,
-          not fine-tuned for this classification task.
+        - The dataset contains imbalanced specialty classes.
+        - Some specialties may have relatively few clinical documents.
+        - ClinicalBERT was used as a frozen feature extractor, not
+          fine-tuned end-to-end.
         - The ClinicalBERT implementation used a maximum sequence
-          length of 256 tokens.
-        - The [CLS] embedding was used as the document-level
-          contextual representation.
+          length of 256 tokens and the CLS embedding as the
+          document-level representation.
         - Performance on this dataset does not establish
-          generalizability to other clinical populations or
-          healthcare organizations.
+          generalizability to other clinical datasets or healthcare
+          organizations.
         """
     )
 
@@ -764,27 +727,27 @@ elif page == "Research Findings":
 
     st.markdown(
         """
-        - Task-specific ClinicalBERT fine-tuning.
-        - Alternative contextual embedding and pooling strategies.
-        - Improved representation of underrepresented specialties.
-        - Evaluation on larger and more diverse clinical datasets.
-        - External validation using independent clinical documents.
+        - Fine-tune ClinicalBERT for the specialty classification task.
+        - Evaluate alternative contextual embedding and pooling strategies.
+        - Improve representation of underrepresented specialties.
+        - Evaluate on larger and more diverse clinical datasets.
+        - Perform external validation using independent clinical documents.
         """
     )
 
 
 # ============================================================
-# 8. APPLICATION FOOTER
+# APPLICATION FOOTER
 # ============================================================
 
 st.divider()
 
 st.caption(
-    """
-    Clinical NLP Research Application |
-    Python | Scikit-learn | TF-IDF | Bio_ClinicalBERT | Streamlit
+    "Clinical NLP Research Application | Python | Scikit-learn | "
+    "TF-IDF | Bio_ClinicalBERT | Streamlit"
+)
 
-    Research prototype only. Not intended for clinical diagnosis,
-    treatment recommendations, or autonomous clinical decision-making.
-    """
+st.caption(
+    "Research prototype only. Not intended for clinical diagnosis, "
+    "treatment recommendations, or autonomous clinical decision-making."
 )
