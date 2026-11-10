@@ -15,6 +15,10 @@ The project investigates how traditional machine learning approaches compare wit
 
 Beyond model development and evaluation, the selected machine learning model is integrated into a Streamlit application. The application provides an interactive interface where users can enter clinical text and receive a predicted medical specialty and its associated model probability.
 
+**Live Application:** [Open Clinical NLP Specialty Classifier](https://cautious-system-7vj6r6q6w7q62rv9p-8501.app.github.dev/)
+
+**Deployment Note:** This is a GitHub Codespaces forwarded-port preview. The application link may only be accessible while the Codespace and Streamlit server are running and the port is shared with the appropriate access setting.
+
 The overall objective is to demonstrate how clinical text can be transformed into machine-readable features, analyzed through machine learning, evaluated systematically, and integrated into an interactive NLP application.
 
 ## 2. Research Question
@@ -124,6 +128,7 @@ The current application allows users to:
 - Transform the processed text into TF-IDF features.
 - Generate a predicted medical specialty.
 - Display the predicted class probability.
+- Access the running application through its [live preview](https://cautious-system-7vj6r6q6w7q62rv9p-8501.app.github.dev/).
 
 Additional planned application functionality includes displaying the top three predicted specialties, improving model interpretation, and expanding the application interface.
 
@@ -229,7 +234,9 @@ The project also demonstrates how a research question can be translated into a c
 
 **Streamlit application:** Initial working version completed; additional features and interface improvements in progress.
 
-**Cloud deployment:** Planned.
+**Live application preview:** [Open the Streamlit application](https://cautious-system-7vj6r6q6w7q62rv9p-8501.app.github.dev/) (GitHub Codespaces preview; availability depends on the Codespace being active).
+
+**Permanent cloud deployment:** Planned.
 
 ---
 
