@@ -231,8 +231,6 @@ The project demonstrates how a research question can be translated into a comput
 
 **Cloud deployment:** Completed using Streamlit Community Cloud
 
-**Live Application:** [Launch Clinical NLP Specialty Classifier](https://clinical-nlp-specialty-classifier-3xsqixwtfssw49rhu9wzdx.streamlit.app/)
-
 ---
 
 **Author:** Davonta Carruth
