@@ -172,4 +172,117 @@ This model achieved the highest Macro F1-score of **39.11%**, making it the sele
 
 **TF-IDF + Balanced Multinomial Naive Bayes**
 
-This model achieved the highest Macro Recall of **60.82%**, demonstrating a different performance tradeoff across the
+This model achieved the highest Macro Recall of **60.82%**, demonstrating a different performance tradeoff across the medical specialty classes.
+
+**Tuned Balanced Logistic Regression**
+
+Hyperparameter tuning was performed using stratified cross-validation with Macro F1 as the optimization metric. The tuned configuration produced the same reported held-out test performance as the original balanced Logistic Regression model.
+
+**Bio_ClinicalBERT Embeddings + Balanced Logistic Regression**
+
+The frozen Bio_ClinicalBERT embedding approach achieved a Macro F1-score of **24.06%**. It did not outperform the selected TF-IDF-based model in this experiment.
+
+These findings demonstrate that a more complex language representation does not automatically produce better classification performance.
+
+The results reflect the specific dataset, preprocessing, feature extraction, and classification configurations evaluated in this study. They do not establish that traditional NLP will generally outperform transformer-based methods.
+
+## 7. Final Model Selection
+
+TF-IDF + Balanced Logistic Regression was selected based on its highest held-out test Macro F1-score among the evaluated configurations.
+
+The use of class weighting was intended to address the dataset's imbalanced specialty distribution and improve the model's consideration of less-represented specialties.
+
+The selected model achieved:
+
+- Accuracy: **34.04%**
+- Macro Precision: **34.36%**
+- Macro Recall: **52.32%**
+- Macro F1: **39.11%**
+- Weighted F1: **30.05%**
+
+The selected model provides the prediction engine for the Streamlit application.
+
+## 8. Application Architecture
+
+The Streamlit application follows a modular prediction architecture:
+
+**Clinical Text Input → Text Preprocessing → TF-IDF Transformation → Balanced Logistic Regression Prediction → Prediction Results**
+
+The application uses the following components:
+
+| File | Purpose |
+|---|---|
+| `app.py` | Streamlit application interface and prediction workflow |
+| `preprocessing.py` | Clinical text preprocessing functions |
+| `tfidf_vectorizer.pkl` | Serialized TF-IDF feature transformer |
+| `tfidf_logistic_regression.pkl` | Serialized selected classification model |
+| `requirements.txt` | Python dependencies |
+
+The separation of preprocessing, model artifacts, and application logic supports a more organized and maintainable project structure.
+
+## 9. Technology Stack
+
+| Area | Technologies |
+|---|---|
+| Programming | Python |
+| Data manipulation | Pandas, NumPy |
+| NLP preprocessing | NLTK |
+| Traditional NLP | Scikit-learn TF-IDF |
+| Transformer-based NLP | Bio_ClinicalBERT |
+| Machine learning | Logistic Regression, Multinomial Naive Bayes |
+| Model evaluation | Scikit-learn |
+| Model serialization | Joblib |
+| Application development | Streamlit |
+| Development environment | GitHub Codespaces |
+| Version control | Git and GitHub |
+
+## 10. Healthcare Applications and Research Considerations
+
+Automated medical specialty classification may have potential applications in healthcare data organization, clinical document analysis, research data preparation, and the organization of unstructured clinical documentation.
+
+This project demonstrates a research-oriented approach to extracting classification information from clinical text.
+
+However, the model's performance indicates that specialty classification remains challenging, particularly when medical specialties have limited representation in the dataset.
+
+The model is an experimental research prototype and is not intended for clinical diagnosis, treatment recommendations, autonomous clinical decision-making, or direct use in patient care.
+
+Clinical validation, external dataset evaluation, bias assessment, and further model development would be necessary before considering real-world healthcare implementation.
+
+Only fictional or appropriately de-identified clinical text should be used when demonstrating the application.
+
+## 11. Project Significance
+
+This project demonstrates the integration of clinical text processing, traditional machine learning, transformer-based NLP, statistical model evaluation, and application development within a single healthcare-focused data science workflow.
+
+It provides practical experience in:
+
+- Developing reproducible NLP pipelines.
+- Investigating clinical text characteristics.
+- Engineering numerical text representations.
+- Evaluating traditional and transformer-based NLP approaches.
+- Addressing imbalanced multiclass classification.
+- Comparing machine learning model performance.
+- Managing trained model artifacts.
+- Integrating machine learning models into an interactive application.
+
+The project also demonstrates how a research question can be translated into a complete computational workflow, from dataset preparation and experimentation to model selection and application development.
+
+## 12. Project Status
+
+**Research and model development:** Completed
+
+**Model comparison and selection:** Completed
+
+**Model serialization:** Completed
+
+**Streamlit application:** Working research prototype completed
+
+**Application testing and refinement:** Ongoing
+
+**Permanent cloud deployment:** Planned
+
+**Live application preview:** [Open the Streamlit application](https://cautious-system-7vj6r6q6w7q62rv9p-8501.app.github.dev/) (GitHub Codespaces preview; availability depends on the Codespace being active).
+
+---
+
+**Author:** Davonta Carruth
